@@ -71,7 +71,7 @@ describe('🔍 Debug Signup API', () => {
 
     } catch (error) {
       console.error('Test error:', error);
-      console.error('Error stack:', error.stack);
+      console.error('Error stack:', error instanceof Error ? error.stack : 'No stack trace available');
     }
   });
 });

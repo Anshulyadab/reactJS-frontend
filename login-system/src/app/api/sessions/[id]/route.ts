@@ -48,7 +48,7 @@ export async function DELETE(
         userId,
         action: 'SESSION_REVOKED',
         details: `Revoked session ${sessionId}`,
-        ip: (request.headers.get('x-forwarded-for')?.split(',')[0].trim()) ||
+        ipAddress: (request.headers.get('x-forwarded-for')?.split(',')[0].trim()) ||
                   request.headers.get('x-real-ip') || 
                   'unknown',
         userAgent: request.headers.get('user-agent') || 'unknown'

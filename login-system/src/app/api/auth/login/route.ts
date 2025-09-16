@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
         jti,
         userId: user.id,
         userAgent: req.headers.get('user-agent') || 'unknown',
-        ipAddress: req.headers.get('x-forwarded-for') || 
+        ipAddress: (req.headers.get('x-forwarded-for')?.split(',')[0].trim()) ||
                   req.headers.get('x-real-ip') || 
                   'unknown'
       }
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
         details: user.twoFactorEnabled ? 
           (twoFactorToken ? 'Login with 2FA token' : 'Login with backup code') : 
           'Standard login',
-        ipAddress: (req.headers.get('x-forwarded-for') || '').split(',')[0] ||
+        ipAddress: (req.headers.get('x-forwarded-for')?.split(',')[0].trim()) ||
                   req.headers.get('x-real-ip') || 
                   'unknown',
         userAgent: req.headers.get('user-agent') || 'unknown'
