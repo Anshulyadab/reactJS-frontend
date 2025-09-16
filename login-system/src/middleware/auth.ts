@@ -51,3 +51,21 @@ export async function authenticate(req: AuthRequest): Promise<Response | null> {
     });
   }
 }
+
+export function requireRole(role: string) {
+  return async function(req: AuthRequest): Promise<Response | null> {
+    // First authenticate the user
+    const authError = await authenticate(req);
+    if (authError) return authError;
+
+    // Check if user has required role
+    if (req.user?.role !== role) {
+      return new Response(JSON.stringify({ error: 'Forbidden: Insufficient permissions' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    return null;
+  };
+}

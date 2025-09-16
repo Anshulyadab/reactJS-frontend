@@ -5,6 +5,10 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import * as speakeasy from 'speakeasy';
 import { v4 as uuidv4 } from 'uuid';
+import { withLoginSecurity, secureCookieOptions, generateCSRFToken, getClientIP, handleCORS } from '@/lib/security';
+import { recordLogin, recordSession, measureLoginTime } from '@/lib/metrics';
+import { logAuthEvent } from '@/lib/logger';
+import { trackFailedLogin, trackSuspiciousLogin } from '@/lib/alerts';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -13,8 +17,20 @@ const loginSchema = z.object({
   backupCode: z.string().optional()
 });
 
+// Handle CORS preflight requests
+export async function OPTIONS(req: NextRequest) {
+  const corsResponse = handleCORS(req);
+  return corsResponse || new NextResponse(null, { status: 200 });
+}
+
 export async function POST(req: NextRequest) {
-  try {
+  return withLoginSecurity(async () => {
+    const endTimer = measureLoginTime();
+    const requestId = req.headers.get('X-Request-ID') || 'unknown';
+    const clientIP = getClientIP(req);
+    const userAgent = req.headers.get('user-agent') || 'unknown';
+    
+    try {
     const body = await req.json();
     const { email, password, twoFactorToken, backupCode } = loginSchema.parse(body);
 
@@ -28,6 +44,16 @@ export async function POST(req: NextRequest) {
     });
 
     if (!user) {
+      logAuthEvent(requestId, 'LOGIN_FAILED', {
+        email,
+        ipAddress: clientIP,
+        userAgent,
+        success: false,
+        error: 'Invalid credentials'
+      });
+      await trackFailedLogin(clientIP, email, requestId);
+      recordLogin(false);
+      endTimer();
       return NextResponse.json(
         { error: 'Invalid credentials' },
         { status: 401 }
@@ -36,6 +62,17 @@ export async function POST(req: NextRequest) {
 
     const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch) {
+      logAuthEvent(requestId, 'LOGIN_FAILED', {
+        userId: user.id,
+        email: user.email,
+        ipAddress: clientIP,
+        userAgent,
+        success: false,
+        error: 'Invalid password'
+      });
+      await trackFailedLogin(clientIP, user.email, requestId);
+      recordLogin(false);
+      endTimer();
       return NextResponse.json(
         { error: 'Invalid credentials' },
         { status: 401 }
@@ -71,6 +108,16 @@ export async function POST(req: NextRequest) {
       }
 
       if (!twoFactorValid) {
+        logAuthEvent(requestId, 'LOGIN_2FA_FAILED', {
+          userId: user.id,
+          email: user.email,
+          ipAddress: clientIP,
+          userAgent,
+          success: false,
+          error: '2FA token invalid'
+        });
+        recordLogin(false, user.twoFactorEnabled ? '2fa' : 'password');
+        endTimer();
         return NextResponse.json(
           { error: '2FA token required or invalid' },
           { status: 401 }
@@ -127,14 +174,41 @@ export async function POST(req: NextRequest) {
       }
     });
 
+    // Generate CSRF token
+    const csrfToken = generateCSRFToken();
+
+    // Record successful login metrics
+    const loginMethod = user.twoFactorEnabled ? 
+      (twoFactorToken ? '2fa' : 'backup') : 'password';
+    
+    // Log successful authentication
+    logAuthEvent(requestId, user.twoFactorEnabled ? 'LOGIN_2FA_SUCCESS' : 'LOGIN_SUCCESS', {
+      userId: user.id,
+      email: user.email,
+      ipAddress: clientIP,
+      userAgent,
+      success: true,
+      duration: endTimer()
+    });
+    
+    // Track suspicious login patterns
+    await trackSuspiciousLogin(user.id, clientIP, userAgent, undefined, requestId);
+    
+    recordLogin(true, loginMethod as any);
+    recordSession(user.role);
+
     return NextResponse.json({
       accessToken,
-      refreshToken,
+      csrfToken,
       user: {
         id: user.id,
         email: user.email,
         role: user.role,
         twoFactorEnabled: user.twoFactorEnabled
+      }
+    }, {
+      headers: {
+        'Set-Cookie': `refreshToken=${refreshToken}; HttpOnly; Secure=${process.env.NODE_ENV === 'production'}; SameSite=Strict; Path=/; Max-Age=${7 * 24 * 60 * 60}`
       }
     });
   } catch (error) {
@@ -147,6 +221,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
-    );
-  }
+    );}
+  })(req);
 }

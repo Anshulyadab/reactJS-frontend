@@ -2,18 +2,24 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { secureCookieOptions, generateCSRFToken } from '@/lib/security';
+import { recordRefresh, measureRefreshTime } from '@/lib/metrics';
 
 export async function POST(req: NextRequest) {
+  const endTimer = measureRefreshTime();
+  
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
+    // Get refresh token from cookie instead of Authorization header
+    const refreshToken = req.cookies.get('refreshToken')?.value;
+    
+    if (!refreshToken) {
+      recordRefresh(false);
+      endTimer();
       return NextResponse.json(
         { error: 'No refresh token provided' },
         { status: 401 }
       );
     }
-
-    const refreshToken = authHeader.split(' ')[1];
 
     const storedToken = await prisma.refreshToken.findUnique({
       where: { token: refreshToken },
@@ -68,9 +74,22 @@ export async function POST(req: NextRequest) {
       data: { token: newRefreshToken }
     });
 
+    // Generate CSRF token
+    const csrfToken = generateCSRFToken();
+
+    // Record successful refresh
+    recordRefresh(true);
+    endTimer();
+
     return NextResponse.json({
       accessToken,
-      refreshToken: newRefreshToken
+      csrfToken
+    }, {
+      headers: {
+        'Set-Cookie': `refreshToken=${newRefreshToken}; ${Object.entries(secureCookieOptions)
+          .map(([key, value]) => `${key}=${value}`)
+          .join('; ')}`
+      }
     });
   } catch (error) {
     return NextResponse.json(

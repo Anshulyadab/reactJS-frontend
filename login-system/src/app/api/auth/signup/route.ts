@@ -4,17 +4,27 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
+import { validatePasswordComplexity, addPasswordToHistory } from '@/lib/password-policy';
 
 const signupSchema = z.object({
   username: z.string().min(3),
   email: z.string().email(),
-  password: z.string().min(6) // Changed from 8 to 6 to match test expectations
+  password: z.string().min(8) // Enforcing stronger password policy
 });
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { username, email, password } = signupSchema.parse(body);
+
+    // Validate password complexity
+    const passwordValidation = validatePasswordComplexity(password);
+    if (!passwordValidation.isValid) {
+      return NextResponse.json(
+        { error: 'Password does not meet complexity requirements', details: passwordValidation.errors },
+        { status: 400 }
+      );
+    }
 
     const existingUser = await prisma.user.findFirst({
       where: {
@@ -43,6 +53,9 @@ export async function POST(req: NextRequest) {
       }
     });
 
+    // Add password to history for new user
+    await addPasswordToHistory(user.id, hashedPassword);
+
     await prisma.auditLog.create({
       data: {
         userId: user.id,
@@ -53,9 +66,6 @@ export async function POST(req: NextRequest) {
 
     // Generate JWT tokens
     const jti = uuidv4();
-    console.log('Generating tokens with JTI:', jti);
-    console.log('JWT_SECRET available:', !!process.env.JWT_SECRET);
-    console.log('REFRESH_TOKEN_SECRET available:', !!process.env.REFRESH_TOKEN_SECRET);
     
     const accessToken = jwt.sign(
       { userId: user.id, username: user.username, role: user.role, jti },
@@ -69,8 +79,6 @@ export async function POST(req: NextRequest) {
       { expiresIn: '7d' }
     );
 
-    console.log('Tokens generated successfully');
-
     // Create session record
     const session = await prisma.session.create({
       data: {
@@ -83,8 +91,6 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    console.log('Session created:', session.id);
-
     // Create refresh token record
     const refreshTokenRecord = await prisma.refreshToken.create({
       data: {
@@ -92,8 +98,6 @@ export async function POST(req: NextRequest) {
         userId: user.id
       }
     });
-
-    console.log('Refresh token record created:', refreshTokenRecord.id);
 
     return NextResponse.json({
       accessToken,
