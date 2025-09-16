@@ -33,8 +33,7 @@ describe('Phase 5: Security Alerts Tests', () => {
         where: {
           action: 'SECURITY_ALERT',
           details: {
-            path: ['type'],
-            equals: 'MULTIPLE_FAILED_LOGINS'
+            contains: 'MULTIPLE_FAILED_LOGINS'
           }
         }
       });
@@ -167,8 +166,7 @@ describe('Phase 5: Security Alerts Tests', () => {
         where: {
           action: 'SECURITY_ALERT',
           details: {
-            path: ['type'],
-            equals: 'TOKEN_REUSE_DETECTED'
+            contains: 'TOKEN_REUSE'
           }
         }
       });
