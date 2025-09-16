@@ -55,7 +55,7 @@ describe('🔍 Debug Login API', () => {
     console.log('Making login request...');
     
     try {
-      const response = await loginHandler(request as NextRequest);
+      const response = await loginHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       console.log('Response status:', response.status);

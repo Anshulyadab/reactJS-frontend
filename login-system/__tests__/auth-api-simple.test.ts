@@ -37,14 +37,16 @@ describe('🔹 Auth API Core Tests', () => {
         body: JSON.stringify(signupData)
       });
 
-      const response = await signupHandler(request as NextRequest);
+      const response = await signupHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(201);
-      expect(data.id).toBeDefined();
-      expect(data.username).toBe(signupData.username);
-      expect(data.email).toBe(signupData.email);
-      expect(data.password).toBeUndefined(); // Password should not be returned
+      expect(data.user.id).toBeDefined();
+      expect(data.user.username).toBe(signupData.username);
+      expect(data.user.email).toBe(signupData.email);
+      expect(data.user.password).toBeUndefined(); // Password should not be returned
+      expect(data.accessToken).toBeDefined();
+      expect(data.refreshToken).toBeDefined();
     });
 
     it('AUTH-002: Signup with existing username should return 409 Conflict', async () => {
@@ -70,7 +72,7 @@ describe('🔹 Auth API Core Tests', () => {
         body: JSON.stringify(signupData)
       });
 
-      const response = await signupHandler(request as NextRequest);
+      const response = await signupHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(409);
@@ -90,7 +92,7 @@ describe('🔹 Auth API Core Tests', () => {
         body: JSON.stringify(signupData)
       });
 
-      const response = await signupHandler(request as NextRequest);
+      const response = await signupHandler(request as unknown as NextRequest);
 
       expect(response.status).toBe(400);
     });
@@ -121,7 +123,7 @@ describe('🔹 Auth API Core Tests', () => {
         body: JSON.stringify(loginData)
       });
 
-      const response = await loginHandler(request as NextRequest);
+      const response = await loginHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -144,7 +146,7 @@ describe('🔹 Auth API Core Tests', () => {
         body: JSON.stringify(loginData)
       });
 
-      const response = await loginHandler(request as NextRequest);
+      const response = await loginHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(401);
@@ -165,7 +167,7 @@ describe('🔹 Auth API Core Tests', () => {
         body: JSON.stringify(loginData)
       });
 
-      const response = await loginHandler(request as NextRequest);
+      const response = await loginHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(401);
@@ -203,7 +205,7 @@ describe('🔹 Auth API Core Tests', () => {
         body: JSON.stringify(loginData)
       });
 
-      const loginResponse = await loginHandler(loginRequest as NextRequest);
+      const loginResponse = await loginHandler(loginRequest as unknown as NextRequest);
       
       // Check if login was successful before proceeding
       if (loginResponse.status !== 200) {
@@ -229,7 +231,7 @@ describe('🔹 Auth API Core Tests', () => {
         }
       });
 
-      const response = await refreshHandler(request as NextRequest);
+      const response = await refreshHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -245,7 +247,7 @@ describe('🔹 Auth API Core Tests', () => {
         }
       });
 
-      const response = await refreshHandler(request as NextRequest);
+      const response = await refreshHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(401); // API returns 401 for invalid tokens
@@ -279,7 +281,7 @@ describe('🔹 Auth API Core Tests', () => {
         body: JSON.stringify(loginData)
       });
 
-      const loginResponse = await loginHandler(loginRequest as NextRequest);
+      const loginResponse = await loginHandler(loginRequest as unknown as NextRequest);
       const loginResult = await loginResponse.json();
       validRefreshToken = loginResult.refreshToken;
     });
@@ -293,7 +295,7 @@ describe('🔹 Auth API Core Tests', () => {
         }
       });
 
-      const response = await logoutHandler(request as NextRequest);
+      const response = await logoutHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -309,7 +311,7 @@ describe('🔹 Auth API Core Tests', () => {
         }
       });
 
-      const response = await logoutHandler(request as NextRequest);
+      const response = await logoutHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200); // API returns 200 even for invalid tokens (idempotent)
@@ -322,7 +324,7 @@ describe('🔹 Auth API Core Tests', () => {
         headers: { 'Content-Type': 'application/json' } // No Authorization header
       });
 
-      const response = await logoutHandler(request as NextRequest);
+      const response = await logoutHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(401); // API returns 401 when no token provided
@@ -335,7 +337,7 @@ describe('🔹 Auth API Core Tests', () => {
         headers: { 'Content-Type': 'application/json' }
       });
 
-      const response = await logoutHandler(request as NextRequest);
+      const response = await logoutHandler(request as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(401);

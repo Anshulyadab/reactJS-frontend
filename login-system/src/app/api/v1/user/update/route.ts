@@ -43,7 +43,6 @@ export async function PUT(req: NextRequest) {
         username: true,
         role: true,
         name: true,
-        avatar: true,
         phone: true,
         bio: true,
         updatedAt: true
@@ -66,7 +65,7 @@ export async function PUT(req: NextRequest) {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });
-  } catch (error) {
+  } catch (error: any) {
     if (error.code === 'P2025') {
       return new Response(JSON.stringify({ error: 'User not found' }), {
         status: 404,

@@ -55,7 +55,7 @@ describe('🔒 Security Tests', () => {
         })
       });
 
-      const response = await loginHandler(request as NextRequest);
+      const response = await loginHandler(request as unknown as NextRequest);
       
       // Should return 400 (validation error) due to malformed email
       expect(response.status).toBe(400);
@@ -80,7 +80,7 @@ describe('🔒 Security Tests', () => {
         })
       });
 
-      const response = await signupHandler(request as NextRequest);
+      const response = await signupHandler(request as unknown as NextRequest);
       
       // Should either reject or sanitize the input
       expect([400, 201]).toContain(response.status);
@@ -213,7 +213,7 @@ describe('🔒 Security Tests', () => {
           })
         });
 
-        const response = await loginHandler(request as NextRequest);
+        const response = await loginHandler(request as unknown as NextRequest);
         attempts.push(response.status);
       }
 
@@ -244,7 +244,7 @@ describe('🔒 Security Tests', () => {
           password: 'wrongpassword'
         })
       });
-      const res1 = await loginHandler(request1 as NextRequest);
+      const res1 = await loginHandler(request1 as unknown as NextRequest);
       timings.push(Date.now() - start1);
 
       // Test with non-existing user
@@ -259,7 +259,7 @@ describe('🔒 Security Tests', () => {
           password: 'wrongpassword'
         })
       });
-      const res2 = await loginHandler(request2 as NextRequest);
+      const res2 = await loginHandler(request2 as unknown as NextRequest);
       timings.push(Date.now() - start2);
 
       // Both should return 401 (invalid credentials)
@@ -276,7 +276,9 @@ describe('🔒 Security Tests', () => {
     it('SEC-009: Should reject malformed JSON payloads', async () => {
       const { req, res } = createMocks({
         method: 'POST',
-        body: '{"email": "test@example.com", "password": "pass"' // Malformed JSON
+        headers: {
+          'Content-Type': 'application/json'
+        }
       });
 
       // Override the body to simulate malformed JSON
@@ -287,7 +289,7 @@ describe('🔒 Security Tests', () => {
       });
 
       try {
-        await loginHandler(req as unknown as NextRequest);
+        await loginHandler(req as unknown as unknown as NextRequest);
       } catch (error) {
         // Should handle the error gracefully
         expect(error).toBeInstanceOf(SyntaxError);
@@ -307,7 +309,7 @@ describe('🔒 Security Tests', () => {
         })
       });
 
-      const response = await signupHandler(request as NextRequest);
+      const response = await signupHandler(request as unknown as NextRequest);
       
       // The signup handler accepts the username as-is (no validation on special characters)
       expect(response.status).toBe(201);

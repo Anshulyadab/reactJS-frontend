@@ -1,23 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-import { verifyToken } from '@/middleware/auth';
+import { prisma } from '@/lib/prisma';
+import { authenticate, AuthRequest } from '@/middleware/auth';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 
-const prisma = new PrismaClient();
-
 export async function POST(request: NextRequest) {
-  try {
-    // 验证用户身份
-    const authResult = await verifyToken(request);
-    if (!authResult.success || !authResult.user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+  const authReq = request as AuthRequest;
+  const authError = await authenticate(authReq);
+  if (authError) return authError;
 
-    const userId = authResult.user.id;
+  try {
+    const userId = authReq.user!.id;
 
     // 检查用户是否已启用 2FA
     const user = await prisma.user.findUnique({
@@ -63,9 +56,11 @@ export async function POST(request: NextRequest) {
     }
 
     // 批量插入备份码
-    await prisma.backupCode.createMany({
-      data: hashedCodes
-    });
+    for (const hashedCode of hashedCodes) {
+      await prisma.backupCode.create({
+        data: hashedCode
+      });
+    }
 
     // 创建审计日志
     await prisma.auditLog.create({
@@ -95,17 +90,12 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  try {
-    // 验证用户身份
-    const authResult = await verifyToken(request);
-    if (!authResult.success || !authResult.user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+  const authReq = request as AuthRequest;
+  const authError = await authenticate(authReq);
+  if (authError) return authError;
 
-    const userId = authResult.user.id;
+  try {
+    const userId = authReq.user!.id;
 
     // 删除所有备份码
     await prisma.backupCode.deleteMany({

@@ -18,9 +18,10 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
     password: 'Password123!'
   };
 
-  let userId: string;
   let accessToken: string;
+  let userId: string;
   let twoFactorSecret: string;
+  let backupCodes: string[];
 
   beforeAll(async () => {
     // Clean up and create test user
@@ -33,7 +34,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
       body: testUser,
     });
 
-    const signupResponse = await signupHandler(signupReq as NextRequest);
+    const signupResponse = await signupHandler(signupReq as unknown as NextRequest);
     
     if (signupResponse.status !== 201) {
       const errorData = await signupResponse.json();
@@ -53,7 +54,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
       },
     });
 
-    const loginResponse = await loginHandler(loginReq as NextRequest);
+    const loginResponse = await loginHandler(loginReq as unknown as NextRequest);
     const loginData = await loginResponse.json();
     accessToken = loginData.accessToken;
   });
@@ -74,7 +75,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         },
       });
 
-      const response = await setupHandler(req as NextRequest);
+      const response = await setupHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -109,7 +110,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         body: { token }
       });
 
-      const response = await verifyHandler(req as NextRequest);
+      const response = await verifyHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -132,7 +133,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         body: { token: '000000' }
       });
 
-      const response = await verifyHandler(req as NextRequest);
+      const response = await verifyHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(400);
@@ -141,8 +142,6 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
   });
 
   describe('Part 3.2 - Backup Codes', () => {
-    let backupCodes: string[];
-
     test('POST /api/auth/2fa/backup-codes should return 10 codes', async () => {
       const { req } = createMocks({
         method: 'POST',
@@ -152,7 +151,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         },
       });
 
-      const response = await backupCodesHandler(req as NextRequest);
+      const response = await backupCodesHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -188,7 +187,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         },
       });
 
-      const response = await loginHandler(req as NextRequest);
+      const response = await loginHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -218,7 +217,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         },
       });
 
-      const response = await loginHandler(req as NextRequest);
+      const response = await loginHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(401);
@@ -234,7 +233,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         },
       });
 
-      const response = await backupCodesHandler(req as NextRequest);
+      const response = await backupCodesHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(400);
@@ -253,7 +252,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         },
       });
 
-      const response = await loginHandler(req as NextRequest);
+      const response = await loginHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(401);
@@ -276,7 +275,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         },
       });
 
-      const response = await loginHandler(req as NextRequest);
+      const response = await loginHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -296,7 +295,7 @@ describe('Phase 3: 2FA Complete Flow Tests', () => {
         },
       });
 
-      const response = await loginHandler(req as NextRequest);
+      const response = await loginHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);

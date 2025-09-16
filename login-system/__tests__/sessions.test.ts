@@ -32,7 +32,7 @@ describe('Phase 3: Session Management Tests', () => {
       body: testUser,
     });
 
-    const signupResponse = await signupHandler(signupReq as NextRequest);
+    const signupResponse = await signupHandler(signupReq as unknown as unknown as NextRequest);
     const signupData = await signupResponse.json();
     
     expect(signupResponse.status).toBe(201);
@@ -59,7 +59,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      const response = await loginHandler(req as NextRequest);
+      const response = await loginHandler(req as unknown as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -108,7 +108,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      const response = await refreshHandler(req as NextRequest);
+      const response = await refreshHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -133,7 +133,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      const response = await getSessionsHandler(req as NextRequest);
+      const response = await getSessionsHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -163,7 +163,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      const loginResponse2 = await loginHandler(loginReq2 as NextRequest);
+      const loginResponse2 = await loginHandler(loginReq2 as unknown as NextRequest);
       const loginData2 = await loginResponse2.json();
 
       expect(loginResponse2.status).toBe(200);
@@ -194,7 +194,7 @@ describe('Phase 3: Session Management Tests', () => {
 
       // Mock the dynamic route parameter
       const response = await deleteSessionHandler(
-        req as NextRequest,
+        req as unknown as NextRequest,
         { params: { id: sessionToDelete!.id } }
       );
       const data = await response.json();
@@ -223,7 +223,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      await loginHandler(loginReq3 as NextRequest);
+      await loginHandler(loginReq3 as unknown as NextRequest);
 
       // Now revoke all sessions
       const { req } = createMocks({
@@ -233,7 +233,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      const response = await deleteAllSessionsHandler(req as NextRequest);
+      const response = await deleteAllSessionsHandler(req as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);
@@ -268,7 +268,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      const loginResponse = await loginHandler(loginReq as NextRequest);
+      const loginResponse = await loginHandler(loginReq as unknown as NextRequest);
       const loginData = await loginResponse.json();
       const newRefreshToken = loginData.refreshToken;
 
@@ -293,7 +293,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      const refreshResponse = await refreshHandler(refreshReq as NextRequest);
+      const refreshResponse = await refreshHandler(refreshReq as unknown as NextRequest);
       const refreshData = await refreshResponse.json();
 
       expect(refreshResponse.status).toBe(401);
@@ -343,7 +343,7 @@ describe('Phase 3: Session Management Tests', () => {
         body: otherUser,
       });
 
-      await signupHandler(signupReq as NextRequest);
+      await signupHandler(signupReq as unknown as NextRequest);
 
       // Login as other user
       const { req: loginReq } = createMocks({
@@ -354,7 +354,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      const loginResponse = await loginHandler(loginReq as NextRequest);
+      const loginResponse = await loginHandler(loginReq as unknown as NextRequest);
       const loginData = await loginResponse.json();
       const otherAccessToken = loginData.accessToken;
 
@@ -366,7 +366,7 @@ describe('Phase 3: Session Management Tests', () => {
         },
       });
 
-      const response = await getSessionsHandler(getSessionsReq as NextRequest);
+      const response = await getSessionsHandler(getSessionsReq as unknown as NextRequest);
       const data = await response.json();
 
       expect(response.status).toBe(200);

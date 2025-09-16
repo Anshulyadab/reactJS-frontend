@@ -10,6 +10,7 @@ const prisma = new PrismaClient();
 describe('User Profile API', () => {
   let userAccessToken: string;
   let adminAccessToken: string;
+  let testUserId: string;
 
   const testUser = {
     username: 'testuser',
@@ -39,6 +40,7 @@ describe('User Profile API', () => {
     const user = await prisma.user.create({
       data: testUser
     });
+    testUserId = user.id;
 
     await prisma.user.create({
       data: testAdmin
@@ -53,7 +55,7 @@ describe('User Profile API', () => {
       }
     });
 
-    await loginHandler(userReq as unknown as NextRequest);
+    await loginHandler(userReq as unknown as unknown as NextRequest);
     const userData = JSON.parse(userRes._getData());
     userAccessToken = userData.accessToken;
 
@@ -66,7 +68,7 @@ describe('User Profile API', () => {
       }
     });
 
-    await loginHandler(adminReq as unknown as NextRequest);
+    await loginHandler(adminReq as unknown as unknown as NextRequest);
     const adminData = JSON.parse(adminRes._getData());
     adminAccessToken = adminData.accessToken;
   });
@@ -91,7 +93,7 @@ describe('User Profile API', () => {
         }
       });
 
-      await meHandler(req as unknown as NextRequest);
+      await meHandler(req as unknown as unknown as NextRequest);
       
       expect(res._getStatusCode()).toBe(200);
       const data = JSON.parse(res._getData());
@@ -104,7 +106,7 @@ describe('User Profile API', () => {
         method: 'GET'
       });
 
-      await meHandler(req as unknown as NextRequest);
+      await meHandler(req as unknown as unknown as NextRequest);
       expect(res._getStatusCode()).toBe(401);
     });
   });
@@ -125,7 +127,7 @@ describe('User Profile API', () => {
         body: updateData
       });
 
-      await updateHandler(req as unknown as NextRequest);
+      await updateHandler(req as unknown as unknown as NextRequest);
       
       expect(res._getStatusCode()).toBe(200);
       const data = JSON.parse(res._getData());
@@ -140,7 +142,7 @@ describe('User Profile API', () => {
         body: updateData
       });
 
-      await updateHandler(req as unknown as NextRequest);
+      await updateHandler(req as unknown as unknown as NextRequest);
       expect(res._getStatusCode()).toBe(401);
     });
 
@@ -156,7 +158,7 @@ describe('User Profile API', () => {
         }
       });
 
-      await updateHandler(req as unknown as NextRequest);
+      await updateHandler(req as unknown as unknown as NextRequest);
       expect(res._getStatusCode()).toBe(400);
     });
 
@@ -168,11 +170,11 @@ describe('User Profile API', () => {
         },
         body: {
           ...updateData,
-          userId: testUser.id // Specify user to update
+          userId: testUserId // Specify user to update
         }
       });
 
-      await updateHandler(req as unknown as NextRequest);
+      await updateHandler(req as unknown as unknown as NextRequest);
       expect(res._getStatusCode()).toBe(200);
     });
   });

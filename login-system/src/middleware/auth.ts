@@ -6,6 +6,7 @@ export interface AuthRequest extends NextRequest {
   user?: {
     id: string;
     username: string;
+    email: string;
     role: string;
   };
 }
@@ -31,7 +32,7 @@ export async function authenticate(req: AuthRequest): Promise<Response | null> {
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, username: true, role: true }
+      select: { id: true, username: true, email: true, role: true }
     });
 
     if (!user) {

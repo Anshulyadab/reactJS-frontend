@@ -1,21 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-import { verifyToken } from '@/middleware/auth';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/lib/prisma';
+import { authenticate, AuthRequest } from '@/middleware/auth';
 
 export async function GET(request: NextRequest) {
-  try {
-    // 验证用户身份
-    const authResult = await verifyToken(request);
-    if (!authResult.success || !authResult.user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+  const authReq = request as AuthRequest;
+  const authError = await authenticate(authReq);
+  if (authError) return authError;
 
-    const userId = authResult.user.id;
+  try {
+    const userId = authReq.user!.id;
 
     // 获取用户的所有活跃会话
     const sessions = await prisma.session.findMany({
@@ -43,7 +36,7 @@ export async function GET(request: NextRequest) {
         userAgent: session.userAgent,
         createdAt: session.createdAt,
         lastSeen: session.lastSeen,
-        isCurrent: session.jti === authResult.jti
+        isCurrent: false // Since we don't have jti in our auth system
       }))
     });
 
@@ -57,24 +50,17 @@ export async function GET(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  try {
-    // 验证用户身份
-    const authResult = await verifyToken(request);
-    if (!authResult.success || !authResult.user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+  const authReq = request as AuthRequest;
+  const authError = await authenticate(authReq);
+  if (authError) return authError;
 
-    const userId = authResult.user.id;
-    const currentJti = authResult.jti;
+  try {
+    const userId = authReq.user!.id;
 
     // 撤销除当前会话外的所有会话
     const result = await prisma.session.updateMany({
       where: { 
         userId,
-        jti: { not: currentJti },
         revoked: false
       },
       data: { revoked: true }

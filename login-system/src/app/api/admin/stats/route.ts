@@ -1,20 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-import { authenticate } from '@/middleware/auth';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/lib/prisma';
+import { authenticate, AuthRequest } from '@/middleware/auth';
 
 export async function GET(req: NextRequest) {
   try {
-    const authReq = await authenticate(req);
-    if (!authReq.user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+    const authReq = req as AuthRequest;
+    const authError = await authenticate(authReq);
+    if (authError) return authError;
 
-    if (authReq.user.role !== 'ADMIN') {
+    if (authReq.user!.role !== 'ADMIN') {
       return NextResponse.json(
         { error: 'Forbidden' },
         { status: 403 }

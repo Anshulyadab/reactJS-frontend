@@ -19,6 +19,7 @@ model User {
   role          String         @default("USER")
   name          String?
   bio           String?
+  phone         String?
   twoFactorEnabled Boolean     @default(false)
   twoFactorSecret String?
   createdAt     DateTime       @default(now())

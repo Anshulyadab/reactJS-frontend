@@ -1,28 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-import { verifyToken } from '@/middleware/auth';
+import { prisma } from '@/lib/prisma';
+import { authenticate, AuthRequest } from '@/middleware/auth';
 import * as speakeasy from 'speakeasy';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-
-const prisma = new PrismaClient();
 
 const verifySchema = z.object({
   token: z.string().min(6).max(6)
 });
 
 export async function POST(request: NextRequest) {
-  try {
-    // 验证用户身份
-    const authResult = await verifyToken(request);
-    if (!authResult.success || !authResult.user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+  const authReq = request as AuthRequest;
+  const authError = await authenticate(authReq);
+  if (authError) return authError;
 
-    const userId = authResult.user.id;
+  try {
+    const userId = authReq.user!.id;
     const body = await request.json();
 
     // 验证输入
