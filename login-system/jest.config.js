@@ -13,7 +13,10 @@ const customJestConfig = {
     '^@/lib/(.*)$': '<rootDir>/lib/$1',
     '^@/middleware/(.*)$': '<rootDir>/src/middleware/$1',
     '^@/app/(.*)$': '<rootDir>/src/app/$1'
-  }
+  },
+  transformIgnorePatterns: [
+    'node_modules/(?!(uuid)/)'
+  ]
 }
 
 module.exports = createJestConfig(customJestConfig)
