@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from '@jest/globals';
 import request from 'supertest';
-import { PrismaClient } from '../node_modules/.prisma/client-test';
+import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import * as speakeasy from 'speakeasy';
 
