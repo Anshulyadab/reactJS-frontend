@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import { signAccess, signRefresh, newJti } from "../../../lib/tokens";
 import { sendRefreshCookie } from "../../../lib/http";
 import speakeasy from "speakeasy";
+import { incrementLoginSuccess, incrementLoginFailure } from "../metrics";
 
 // Rate limiting store (in production, use Redis or similar)
 const loginAttempts = new Map();
@@ -39,6 +40,7 @@ export default async function handler(req, res) {
       attempts.count++;
       attempts.lastAttempt = Date.now();
       loginAttempts.set(attemptKey, attempts);
+      incrementLoginFailure(); // Track failed login metric
       return res.status(401).json({ error: "invalid credentials" });
     }
 
@@ -48,6 +50,7 @@ export default async function handler(req, res) {
       attempts.count++;
       attempts.lastAttempt = Date.now();
       loginAttempts.set(attemptKey, attempts);
+      incrementLoginFailure(); // Track failed login metric
       return res.status(401).json({ error: "invalid credentials" });
     }
 
@@ -90,6 +93,7 @@ export default async function handler(req, res) {
           attempts.count++;
           attempts.lastAttempt = Date.now();
           loginAttempts.set(attemptKey, attempts);
+          incrementLoginFailure(); // Track failed login metric
           return res.status(401).json({ error: "2FA required/invalid" });
         }
       }
@@ -97,6 +101,7 @@ export default async function handler(req, res) {
 
     // Reset attempts on successful login
     loginAttempts.delete(attemptKey);
+    incrementLoginSuccess(); // Track successful login metric
 
     const jti = newJti();
     
