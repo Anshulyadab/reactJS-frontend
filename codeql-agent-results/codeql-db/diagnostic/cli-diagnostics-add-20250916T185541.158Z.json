@@ -1,0 +1,1 @@
+{"timestamp":"2025-09-16T18:55:41.091321667Z","source":{"id":"cli/database/create","name":"CodeQL CLI: database create"},"plaintextMessage":"A fatal error occurred: Exit status 1 from command: [/root/codeql-home/codeql/javascript/tools/autobuild.sh]","severity":"error","visibility":{"telemetry":false},"attributes":{"exitCode":2}}

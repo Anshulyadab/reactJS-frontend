@@ -21,16 +21,16 @@ global.Headers = class {
 
 // Set environment variables for testing
 process.env.NODE_ENV = 'test';
-process.env.JWT_SECRET = 'test_access_token_secret_key_here';
-process.env.REFRESH_TOKEN_SECRET = 'test_refresh_token_secret_key_here';
-process.env.DATABASE_URL = 'file:./dev.db';
+process.env.ACCESS_SECRET = 'test_access_token_secret_key_here';
+process.env.REFRESH_SECRET = 'test_refresh_token_secret_key_here';
+process.env.DATABASE_URL = 'file:./prisma/test.db';
 
 // Import Prisma Client for database cleanup
-const { PrismaClient } = require('@prisma/client');
+const { PrismaClient } = require('./node_modules/.prisma/client-test');
 const prisma = new PrismaClient();
 
-// Clean up database before each test
-beforeEach(async () => {
+// Clean up database before all tests (not before each test)
+beforeAll(async () => {
   // Delete all data in reverse order of dependencies
   await prisma.auditLog.deleteMany();
   await prisma.backupCode.deleteMany();

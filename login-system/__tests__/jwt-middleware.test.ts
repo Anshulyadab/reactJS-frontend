@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterAll } from '@jest/globals';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../node_modules/.prisma/client-test';
 import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { authenticate, AuthRequest } from '../src/middleware/auth';
@@ -23,30 +23,29 @@ describe('🔐 JWT Middleware Tests', () => {
     const user = await prisma.user.create({
       data: {
         username: 'jwtuser',
-        email: 'jwt@example.com',
         password: 'hashedpassword',
-        role: 'USER'
+        role: 'user'
       }
     });
     testUserId = user.id;
 
     // Create valid token with username instead of email
     validToken = jwt.sign(
-      { id: testUserId, username: 'jwtuser', role: 'USER', jti: 'test-jti' },
-      process.env.JWT_SECRET!,
+      { id: testUserId, username: 'jwtuser', role: 'user', jti: 'test-jti' },
+      process.env.ACCESS_SECRET!,
       { expiresIn: '15m' }
     );
 
     // Create expired token
     expiredToken = jwt.sign(
-      { id: testUserId, username: 'jwtuser', role: 'USER', jti: 'expired-jti' },
-      process.env.JWT_SECRET!,
+      { id: testUserId, username: 'jwtuser', role: 'user', jti: 'expired-jti' },
+      process.env.ACCESS_SECRET!,
       { expiresIn: '-1h' } // Already expired
     );
 
     // Create invalid token with wrong secret
     invalidToken = jwt.sign(
-      { id: testUserId, username: 'jwtuser', role: 'USER', jti: 'invalid-jti' },
+      { id: testUserId, username: 'jwtuser', role: 'user', jti: 'invalid-jti' },
       'wrong-secret',
       { expiresIn: '15m' }
     );
@@ -56,9 +55,8 @@ describe('🔐 JWT Middleware Tests', () => {
       data: {
         jti: 'test-jti',
         userId: testUserId,
-        ipAddress: '127.0.0.1',
-        userAgent: 'test-agent',
-        lastSeen: new Date()
+        ip: '127.0.0.1',
+        userAgent: 'test-agent'
       }
     });
   });
@@ -197,7 +195,7 @@ describe('🔐 JWT Middleware Tests', () => {
     it('JWT-008: Should reject token without required claims', async () => {
       const tokenWithoutClaims = jwt.sign(
         { someField: 'value' }, // Missing id, username, role
-        process.env.JWT_SECRET!,
+        process.env.ACCESS_SECRET!,
         { expiresIn: '15m' }
       );
 

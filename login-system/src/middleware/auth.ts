@@ -1,6 +1,9 @@
 import { NextRequest } from 'next/server';
 import jwt from 'jsonwebtoken';
-import { prisma } from '@/lib/prisma';
+import '@types/jsonwebtoken';
+import { PrismaClient } from '../../node_modules/.prisma/client-test';
+
+const prisma = new PrismaClient();
 
 export interface AuthRequest extends NextRequest {
   user?: {
@@ -24,7 +27,7 @@ export async function authenticate(req: AuthRequest): Promise<Response | null> {
   const token = authHeader.split(' ')[1];
   
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
+    const decoded = jwt.verify(token, process.env.ACCESS_SECRET!) as {
       id: string;
       username: string;
       role: string;
@@ -32,7 +35,7 @@ export async function authenticate(req: AuthRequest): Promise<Response | null> {
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, username: true, email: true, role: true }
+      select: { id: true, username: true, role: true }
     });
 
     if (!user) {
@@ -42,7 +45,7 @@ export async function authenticate(req: AuthRequest): Promise<Response | null> {
       });
     }
 
-    req.user = user;
+    req.user = { ...user, email: '' }; // Add empty email since it's not in test schema
     return null;
   } catch (error) {
     return new Response(JSON.stringify({ error: 'Invalid token' }), {

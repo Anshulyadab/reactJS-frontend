@@ -1,0 +1,46 @@
+---
+sourceLocationPrefix: /opt/src
+baselineLinesOfCode: 12908
+unicodeNewlines: true
+columnKind: utf16
+primaryLanguage: javascript
+inProgress:
+  primaryLanguage: javascript
+  installedExtractors:
+    html:
+     - /root/codeql-home/codeql/html
+    cpp:
+     - /root/codeql-home/codeql/cpp
+    javascript:
+     - /root/codeql-home/codeql/javascript
+    go:
+     - /root/codeql-home/codeql/go
+    properties:
+     - /root/codeql-home/codeql/properties
+    yaml:
+     - /root/codeql-home/codeql/yaml
+    python:
+     - /root/codeql-home/codeql/python
+    csharp:
+     - /root/codeql-home/codeql/csharp
+    ruby:
+     - /root/codeql-home/codeql/ruby
+    swift:
+     - /root/codeql-home/codeql/swift
+    csv:
+     - /root/codeql-home/codeql/csv
+    rust:
+     - /root/codeql-home/codeql/rust
+    xml:
+     - /root/codeql-home/codeql/xml
+    java:
+     - /root/codeql-home/codeql/java
+    actions:
+     - /root/codeql-home/codeql/actions
+creationMetadata:
+  sha: a966c4aec45bbeabba717a7d753c2940e60b8a52
+  cliVersion: 2.23.0
+  creationTime: 2025-09-16T18:41:56.403652616Z
+overlayBaseDatabase: false
+overlayDatabase: false
+finalised: false

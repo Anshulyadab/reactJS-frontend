@@ -16,15 +16,10 @@ const customJestConfig = {
     '^uuid$': require.resolve('uuid')
   },
   transform: {
-    '^.+\\.(ts|tsx)$': ['@swc/jest', {
-      jsc: {
-        parser: {
-          syntax: 'typescript',
-          tsx: true,
-        },
-        target: 'es2020',
-      },
+    '^.+\\.(ts|tsx)$': ['ts-jest', {
+      useESM: true,
     }],
+    '^.+\\.(js|jsx)$': 'babel-jest',
   },
   transformIgnorePatterns: [
     'node_modules/(?!(uuid)/)'

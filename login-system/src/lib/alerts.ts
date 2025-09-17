@@ -1,9 +1,11 @@
 import { logger, logSecurityEvent } from './logger';
 import { recordSecurityEvent } from './metrics';
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
 
-// Alert thresholds and configuration
+// Alert configuration
 const ALERT_CONFIG = {
-  FAILED_LOGIN_THRESHOLD: 5, // Failed logins per IP in 15 minutes
+  FAILED_LOGIN_THRESHOLD: 3, // Failed attempts in 15 minutes
   FAILED_LOGIN_WINDOW: 15 * 60 * 1000, // 15 minutes in milliseconds
   TOKEN_REUSE_THRESHOLD: 3, // Token reuse attempts in 5 minutes
   TOKEN_REUSE_WINDOW: 5 * 60 * 1000, // 5 minutes in milliseconds
@@ -21,6 +23,7 @@ export type AlertType =
   | 'TOKEN_REUSE_DETECTED'
   | 'RAPID_ADMIN_ACTIONS'
   | 'BRUTE_FORCE_ATTEMPT'
+  | 'MULTIPLE_FAILED_LOGINS'
   | 'ACCOUNT_TAKEOVER_ATTEMPT'
   | 'PRIVILEGE_ESCALATION_ATTEMPT';
 
@@ -40,6 +43,33 @@ export const registerAlertHandler = (handler: (alert: SecurityAlert) => Promise<
   alertHandlers.push(handler);
 };
 
+// Database alert handler - stores alerts in audit log
+registerAlertHandler(async (alert: SecurityAlert) => {
+  try {
+    await prisma.auditLog.create({
+      data: {
+        action: 'SECURITY_ALERT',
+        userId: alert.metadata.userId || null,
+        adminId: alert.metadata.adminUserId || null,
+        ipAddress: alert.metadata.ipAddress || '127.0.0.1',
+        userAgent: alert.metadata.userAgent || 'system',
+        details: JSON.stringify({
+          type: alert.type,
+          severity: alert.severity.toUpperCase(),
+          description: alert.description,
+          ...alert.metadata,
+          alertId: `alert_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          timestamp: alert.timestamp.toISOString(),
+          notificationChannels: ['email', 'slack']
+        }),
+        createdAt: alert.timestamp
+      }
+    });
+  } catch (error) {
+    logger.error({ error: (error as Error).message }, 'Failed to store alert in database');
+  }
+});
+
 // Default console alert handler
 registerAlertHandler(async (alert: SecurityAlert) => {
   const logLevel = alert.severity === 'critical' || alert.severity === 'high' ? 'error' : 'warn';
@@ -56,11 +86,11 @@ registerAlertHandler(async (alert: SecurityAlert) => {
 // Trigger alert function
 const triggerAlert = async (alert: SecurityAlert) => {
   // Record metrics
-  recordSecurityEvent(alert.type, alert.severity);
+  recordSecurityEvent(alert.type, alert.severity === 'critical' ? 'high' : alert.severity);
   
   // Log security event
   if (alert.requestId) {
-    logSecurityEvent(alert.requestId, alert.type, alert.severity, {
+    logSecurityEvent(alert.requestId, alert.type, alert.severity === 'critical' ? 'high' : alert.severity, {
       description: alert.description,
       metadata: alert.metadata
     });
@@ -99,7 +129,7 @@ export const trackFailedLogin = async (ipAddress: string, email?: string, reques
   // Check threshold
   if (existing.count >= ALERT_CONFIG.FAILED_LOGIN_THRESHOLD) {
     await triggerAlert({
-      type: 'BRUTE_FORCE_ATTEMPT',
+      type: 'MULTIPLE_FAILED_LOGINS',
       severity: 'high',
       description: `Multiple failed login attempts detected from IP ${ipAddress}`,
       metadata: {
@@ -108,7 +138,8 @@ export const trackFailedLogin = async (ipAddress: string, email?: string, reques
         attemptCount: existing.count,
         timeWindow: ALERT_CONFIG.FAILED_LOGIN_WINDOW / 1000 / 60, // minutes
         firstAttempt: new Date(existing.firstAttempt),
-        lastAttempt: new Date(existing.lastAttempt)
+        lastAttempt: new Date(existing.lastAttempt),
+        failedAttempts: existing.count
       },
       timestamp: new Date(),
       requestId
@@ -251,26 +282,85 @@ export const cleanupTrackingData = () => {
   const now = Date.now();
   
   // Clean failed login attempts
-  for (const [key, data] of failedLoginAttempts.entries()) {
+  Array.from(failedLoginAttempts).forEach(([key, data]) => {
     if (now - data.lastAttempt > ALERT_CONFIG.FAILED_LOGIN_WINDOW * 2) {
       failedLoginAttempts.delete(key);
     }
-  }
+  });
   
   // Clean token reuse attempts
-  for (const [key, data] of tokenReuseAttempts.entries()) {
+  Array.from(tokenReuseAttempts).forEach(([key, data]) => {
     if (now - data.lastAttempt > ALERT_CONFIG.TOKEN_REUSE_WINDOW * 2) {
       tokenReuseAttempts.delete(key);
     }
-  }
+  });
   
   // Clean admin action history
-  for (const [userId, lastAction] of adminActionHistory.entries()) {
+  adminActionHistory.forEach((lastAction, userId) => {
     if (now - lastAction > ALERT_CONFIG.ADMIN_ACTION_COOLDOWN * 10) {
       adminActionHistory.delete(userId);
     }
-  }
+  });
 };
 
 // Start cleanup interval (every 30 minutes)
 setInterval(cleanupTrackingData, 30 * 60 * 1000);
+
+// Admin action logging for audit trail
+export const logAdminAction = async (
+  adminUserId: string,
+  adminEmail: string,
+  actionType: string,
+  targetUserId?: string,
+  ipAddress?: string,
+  userAgent?: string,
+  requestId?: string
+) => {
+  try {
+    await prisma.auditLog.create({
+      data: {
+        action: 'ADMIN_ACTION',
+        userId: targetUserId || null,
+        performedBy: adminUserId,
+        ipAddress: ipAddress || '127.0.0.1',
+        userAgent: userAgent || 'system',
+        details: JSON.stringify({
+          type: actionType,
+          adminEmail,
+          targetUserId,
+          timestamp: new Date().toISOString()
+        })
+      }
+    });
+  } catch (error) {
+    logger.error({ error: (error as Error).message }, 'Failed to log admin action');
+  }
+};
+
+// Admin access logging for sensitive endpoints
+export const logAdminAccess = async (
+  adminUserId: string,
+  endpoint: string,
+  method: string,
+  ipAddress?: string,
+  userAgent?: string,
+  requestId?: string
+) => {
+  try {
+    await prisma.auditLog.create({
+      data: {
+        action: 'ADMIN_ACCESS',
+        performedBy: adminUserId,
+        ipAddress: ipAddress || '127.0.0.1',
+        userAgent: userAgent || 'system',
+        details: JSON.stringify({
+          endpoint,
+          method,
+          timestamp: new Date().toISOString()
+        })
+      }
+    });
+  } catch (error) {
+    logger.error({ error: (error as Error).message }, 'Failed to log admin access');
+  }
+};

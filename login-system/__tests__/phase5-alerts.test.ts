@@ -64,8 +64,7 @@ describe('Phase 5: Security Alerts Tests', () => {
         where: {
           action: 'SECURITY_ALERT',
           details: {
-            path: ['type'],
-            equals: 'MULTIPLE_FAILED_LOGINS'
+            contains: 'MULTIPLE_FAILED_LOGINS'
           }
         }
       });
@@ -125,8 +124,7 @@ describe('Phase 5: Security Alerts Tests', () => {
         where: {
           action: 'SECURITY_ALERT',
           details: {
-            path: ['type'],
-            equals: 'MULTIPLE_FAILED_LOGINS'
+            contains: 'MULTIPLE_FAILED_LOGINS'
           }
         }
       });
@@ -204,8 +202,7 @@ describe('Phase 5: Security Alerts Tests', () => {
         where: {
           action: 'SECURITY_ALERT',
           details: {
-            path: ['type'],
-            equals: 'TOKEN_REUSE_DETECTED'
+            contains: 'TOKEN_REUSE_DETECTED'
           }
         }
       });
@@ -278,8 +275,7 @@ describe('Phase 5: Security Alerts Tests', () => {
         where: {
           action: 'ADMIN_ACTION',
           details: {
-            path: ['type'],
-            equals: 'USER_ROLE_CHANGED'
+            contains: 'USER_ROLE_CHANGED'
           }
         }
       });
@@ -318,8 +314,7 @@ describe('Phase 5: Security Alerts Tests', () => {
         where: {
           action: 'ADMIN_ACTION',
           details: {
-            path: ['type'],
-            equals: 'USER_DELETED'
+            contains: 'USER_DELETED'
           }
         }
       });
@@ -420,8 +415,7 @@ describe('Phase 5: Security Alerts Tests', () => {
         where: {
           action: 'SECURITY_ALERT',
           details: {
-            path: ['type'],
-            equals: 'MULTIPLE_FAILED_LOGINS'
+            contains: 'MULTIPLE_FAILED_LOGINS'
           }
         }
       });
@@ -481,8 +475,7 @@ describe('Phase 5: Security Alerts Tests', () => {
         where: {
           action: 'SECURITY_ALERT',
           details: {
-            path: ['type'],
-            equals: 'MULTIPLE_FAILED_LOGINS'
+            contains: 'MULTIPLE_FAILED_LOGINS'
           }
         }
       });

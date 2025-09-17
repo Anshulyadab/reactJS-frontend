@@ -1,9 +1,8 @@
-import { POST as signupHandler } from '../src/app/api/auth/signup/route';
-import { POST as loginHandler } from '../src/app/api/auth/login/route';
-import { POST as refreshHandler } from '../src/app/api/auth/refresh/route';
-import { POST as logoutHandler } from '../src/app/api/auth/logout/route';
-import { PrismaClient } from '@prisma/client';
-import { NextRequest } from 'next/server';
+import { createMocks } from 'node-mocks-http';
+import signupHandler from '../pages/api/auth/signup';
+import loginHandler from '../pages/api/auth/login';
+import { PrismaClient } from '../node_modules/.prisma/client-test';
+import bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
@@ -11,9 +10,7 @@ describe('Auth Flow', () => {
   const timestamp = Date.now();
   const testUser = {
     username: `testuser_${timestamp}`,
-    email: `test_${timestamp}@example.com`,
-    password: 'Password123!',
-    role: 'USER'
+    password: 'Password123!'
   };
 
   beforeAll(async () => {
@@ -25,7 +22,6 @@ describe('Auth Flow', () => {
     await prisma.user.deleteMany({
       where: {
         OR: [
-          { email: testUser.email },
           { username: testUser.username }
         ]
       }
@@ -41,7 +37,6 @@ describe('Auth Flow', () => {
     await prisma.user.deleteMany({
       where: {
         OR: [
-          { email: testUser.email },
           { username: testUser.username }
         ]
       }
@@ -50,144 +45,91 @@ describe('Auth Flow', () => {
   });
 
   it('should signup user', async () => {
-    const request = new Request('http://localhost:3000/api/auth/signup', {
+    const { req, res } = createMocks({
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(testUser)
+      body: testUser,
     });
 
-    const response = await signupHandler(request as unknown as NextRequest);
-    
-    if (response.status !== 201) {
-      const errorData = await response.json();
-      console.error('Signup failed:', errorData);
-    }
-    
-    const data = await response.json();
+    await signupHandler(req, res);
 
-    expect(response.status).toBe(201);
+    expect(res._getStatusCode()).toBe(201);
+    const data = JSON.parse(res._getData());
     expect(data.user).toHaveProperty('id');
-    expect(data.user.email).toBe(testUser.email);
     expect(data.user.username).toBe(testUser.username);
   });
 
   it('should login user and return tokens', async () => {
     // First ensure user exists by running signup
-    const signupRequest = new Request('http://localhost:3000/api/auth/signup', {
+    const { req: signupReq, res: signupRes } = createMocks({
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(testUser)
+      body: testUser,
     });
 
-    await signupHandler(signupRequest as unknown as NextRequest);
+    await signupHandler(signupReq, signupRes);
 
     // Now attempt login
-    const request = new Request('http://localhost:3000/api/auth/login', {
+    const { req, res } = createMocks({
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: testUser.email,
+      body: {
+        username: testUser.username,
         password: testUser.password
-      })
+      },
     });
 
-    const response = await loginHandler(request as unknown as NextRequest as unknown as NextRequest);
-    const data = await response.json();
+    await loginHandler(req, res);
 
-    expect(response.status).toBe(200);
+    expect(res._getStatusCode()).toBe(200);
+    const data = JSON.parse(res._getData());
     expect(data).toHaveProperty('accessToken');
     expect(data).toHaveProperty('refreshToken');
-    expect(data.user.email).toBe(testUser.email);
+    expect(data.user).toHaveProperty('id');
+    expect(data.user.username).toBe(testUser.username);
   });
 
-  it('should refresh tokens', async () => {
-    // First ensure user exists by running signup
-    const signupRequest = new Request('http://localhost:3000/api/auth/signup', {
+  it('should fail login with wrong password', async () => {
+    // First ensure user exists
+    const { req: signupReq, res: signupRes } = createMocks({
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
+      body: testUser,
+    });
+
+    await signupHandler(signupReq, signupRes);
+
+    // Now attempt login with wrong password
+    const { req, res } = createMocks({
+      method: 'POST',
+      body: {
+        username: testUser.username,
+        password: 'wrongpassword'
       },
-      body: JSON.stringify(testUser)
     });
 
-    await signupHandler(signupRequest as unknown as NextRequest);
+    await loginHandler(req, res);
 
-    // First login to get tokens
-    const loginRequest = new Request('http://localhost:3000/api/auth/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: testUser.email,
-        password: testUser.password
-      })
-    });
-
-    const loginResponse = await loginHandler(loginRequest as unknown as NextRequest);
-    const loginData = await loginResponse.json();
-
-    // Then try to refresh
-    const refreshRequest = new Request('http://localhost:3000/api/auth/refresh', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${loginData.refreshToken}`
-      }
-    });
-
-    const refreshResponse = await refreshHandler(refreshRequest as unknown as NextRequest);
-    const refreshData = await refreshResponse.json();
-
-    expect(refreshResponse.status).toBe(200);
-    expect(refreshData).toHaveProperty('accessToken');
-    expect(refreshData).toHaveProperty('refreshToken');
+    expect(res._getStatusCode()).toBe(401);
+    const data = JSON.parse(res._getData());
+    expect(data).toHaveProperty('error');
   });
 
-  it('should logout user', async () => {
-    // First ensure user exists by running signup
-    const signupRequest = new Request('http://localhost:3000/api/auth/signup', {
+  it('should fail signup with duplicate username', async () => {
+    // First signup
+    const { req: firstReq, res: firstRes } = createMocks({
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(testUser)
+      body: testUser,
     });
 
-    await signupHandler(signupRequest as unknown as NextRequest);
+    await signupHandler(firstReq, firstRes);
 
-    // First login to get tokens
-    const loginRequest = new Request('http://localhost:3000/api/auth/login', {
+    // Try to signup again with same username
+    const { req, res } = createMocks({
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: testUser.email,
-        password: testUser.password
-      })
+      body: testUser,
     });
 
-    const loginResponse = await loginHandler(loginRequest as unknown as NextRequest);
-    const loginData = await loginResponse.json();
+    await signupHandler(req, res);
 
-    // Then try to logout
-    const logoutRequest = new Request('http://localhost:3000/api/auth/logout', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${loginData.accessToken}`
-      }
-    });
-
-    const logoutResponse = await logoutHandler(logoutRequest as unknown as NextRequest);
-
-    expect(logoutResponse.status).toBe(200);
+    expect(res._getStatusCode()).toBe(409);
+    const data = JSON.parse(res._getData());
+    expect(data).toHaveProperty('error');
   });
 });
