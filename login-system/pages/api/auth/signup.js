@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
   const { username, password } = req.body || {};
   if (!username || !password) return res.status(400).json({ error: "username & password required" });
-  if (!strong(password)) return res.status(400).json({ error: "password too weak" });
+  if (!strong(password)) return res.status(400).json({ error: "Password too weak" });
 
   try {
     const existing = await prisma.user.findUnique({ where: { username } });
@@ -21,6 +21,14 @@ export default async function handler(req, res) {
       select: { id: true, username: true, role: true, createdAt: true }
     });
     console.log("Created user:", user);
+    
+    // Add password to history
+    await prisma.passwordHistory.create({
+      data: {
+        userId: user.id,
+        hash: hash
+      }
+    });
     
     // Verify the user was actually created by querying immediately
     const verifyUser = await prisma.user.findUnique({
