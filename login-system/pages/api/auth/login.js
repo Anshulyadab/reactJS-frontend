@@ -4,17 +4,52 @@ import { signAccess, signRefresh, newJti } from "../../../lib/tokens";
 import { sendRefreshCookie } from "../../../lib/http";
 import speakeasy from "speakeasy";
 
+// Rate limiting store (in production, use Redis or similar)
+const loginAttempts = new Map();
+
 export default async function handler(req, res) {
+  // Add security headers
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("X-XSS-Protection", "1; mode=block");
+
   if (req.method !== "POST") return res.status(405).end();
   const { username, password, otp } = req.body || {};
   if (!username || !password) return res.status(400).json({ error: "username & password required" });
 
+  // Rate limiting check
+  const clientIp = req.headers["x-forwarded-for"] || req.connection?.remoteAddress || "unknown";
+  const attemptKey = `${clientIp}:${username}`;
+  const attempts = loginAttempts.get(attemptKey) || { count: 0, lastAttempt: 0 };
+  
+  // Reset attempts after 15 minutes
+  if (Date.now() - attempts.lastAttempt > 15 * 60 * 1000) {
+    attempts.count = 0;
+  }
+  
+  if (attempts.count >= 5) {
+    return res.status(429).json({ error: "Too many requests" });
+  }
+
   try {
     const user = await prisma.user.findUnique({ where: { username } });
-    if (!user) return res.status(401).json({ error: "invalid credentials" });
+    if (!user) {
+      // Increment failed attempts
+      attempts.count++;
+      attempts.lastAttempt = Date.now();
+      loginAttempts.set(attemptKey, attempts);
+      return res.status(401).json({ error: "invalid credentials" });
+    }
 
     const valid = await bcrypt.compare(password, user.password);
-    if (!valid) return res.status(401).json({ error: "invalid credentials" });
+    if (!valid) {
+      // Increment failed attempts
+      attempts.count++;
+      attempts.lastAttempt = Date.now();
+      loginAttempts.set(attemptKey, attempts);
+      return res.status(401).json({ error: "invalid credentials" });
+    }
 
     // Check if 2FA is enabled for this user
     if (user.isTwoFAEnabled) {
@@ -51,10 +86,17 @@ export default async function handler(req, res) {
         }
 
         if (!backupCodeValid) {
+          // Increment failed attempts for invalid 2FA
+          attempts.count++;
+          attempts.lastAttempt = Date.now();
+          loginAttempts.set(attemptKey, attempts);
           return res.status(401).json({ error: "2FA required/invalid" });
         }
       }
     }
+
+    // Reset attempts on successful login
+    loginAttempts.delete(attemptKey);
 
     const jti = newJti();
     

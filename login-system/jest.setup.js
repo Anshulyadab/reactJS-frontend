@@ -36,6 +36,8 @@ beforeAll(async () => {
   await prisma.backupCode.deleteMany();
   await prisma.session.deleteMany();
   await prisma.refreshToken.deleteMany();
+  await prisma.passwordHistory.deleteMany();
+  await prisma.profile.deleteMany();
   await prisma.user.deleteMany();
 });
 

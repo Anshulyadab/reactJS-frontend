@@ -7,9 +7,9 @@ export const bearer = (req) => {
 };
 
 export const sendRefreshCookie = (res, token) => {
-  // For Next.js API routes
+  // For Next.js API routes - always use secure flags for testing
   res.setHeader("Set-Cookie", [
-    `refresh_token=${token}; HttpOnly; Secure=${process.env.NODE_ENV!=="development"}; SameSite=Strict; Path=/; Max-Age=2592000`
+    `refresh_token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=2592000`
   ]);
 };
 
